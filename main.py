@@ -7,6 +7,7 @@ Final integrated CLI for the specialized Library RAG pipeline.
 import argparse
 import sys
 import logging
+import os
 from src.pipeline import RAGPipeline
 
 def interactive_mode(pipeline: RAGPipeline):
@@ -26,6 +27,7 @@ def interactive_mode(pipeline: RAGPipeline):
 
             if query.lower() == "rebuild":
                 print("Re-indexing library collection...")
+                # This forces the loader.py logic to run again
                 pipeline.load_and_index(force_rebuild=True)
                 continue
 
@@ -42,7 +44,7 @@ def interactive_mode(pipeline: RAGPipeline):
                 print("\n--- Document Evidence ---")
                 for i, source in enumerate(response["sources"], 1):
                     meta = source.get('metadata', {})
-                    # Pulls from your loader.py metadata logic
+                    # Pulls from your loader.py metadata logic[cite: 1]
                     source_name = meta.get('source', 'Unknown File')
                     page_info = f" (Page {meta.get('page')})" if 'page' in meta else ""
                     file_ext = meta.get('file_type', 'txt').upper()
@@ -65,8 +67,8 @@ def main():
     # Modes
     parser.add_argument("--mode", choices=["interactive", "demo"], default="interactive")
     
-    # Data & Indexing - Matches your Library loader defaults
-    parser.add_argument("--data-dir", default="data/library/", help="Path to research docs")
+    # Data & Indexing - Ensure these folders exist in your project
+    parser.add_argument("--data-dir", default="data/", help="Path to research docs")
     parser.add_argument("--persist-dir", default="library_vectorstore", help="Vector DB storage")
     
     # Model Configurations
@@ -96,8 +98,13 @@ def main():
             persist_dir=args.persist_dir
         )
 
-        # Initialize the index (loads existing or creates new)
-        pipeline.load_and_index()
+        # Check if index already exists to avoid slow re-loading
+        if os.path.exists(args.persist_dir):
+            print(f"System: Found existing index in '{args.persist_dir}'. Skipping document load.")
+            pipeline.load_and_index(force_rebuild=False)
+        else:
+            print("System: No index found. Starting document ingestion (this may take a moment)...")
+            pipeline.load_and_index(force_rebuild=True)
 
         if args.mode == "interactive":
             interactive_mode(pipeline)
