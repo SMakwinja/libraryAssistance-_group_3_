@@ -75,7 +75,7 @@ Configured for library agent with stable embeddings.
 
 from typing import List, Optional
 from langchain_community.embeddings import HuggingFaceEmbeddings
-from langchain_huggingface import HuggingFaceEmbeddings 
+from langchain_ollama import OllamaEmbeddings
 
 
 def get_embedder(
@@ -86,15 +86,17 @@ def get_embedder(
     """
     Get an embedding model for library retrieval.
 
-    Uses HuggingFace embeddings for stability and performance.
+    Supports HuggingFace embeddings and local Ollama embeddings.
     """
     if provider == "huggingface":
         return HuggingFaceEmbeddings(
             model_name=model_name,
             model_kwargs={"device": "cpu"}
         )
+    elif provider == "ollama":
+        return OllamaEmbeddings(model=model_name)
     else:
-        raise ValueError("Library agent only supports HuggingFace embeddings")
+        raise ValueError("Library agent only supports HuggingFace or Ollama embeddings")
 
 
 def embed_documents(embedder, documents: List) -> List[List[float]]:

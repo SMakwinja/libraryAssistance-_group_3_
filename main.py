@@ -1,137 +1,115 @@
 """
-RAG Assistant - CLI Interface
-==============================
-Interactive CLI for the RAG pipeline.
+Library Research Assistant - CLI Interface
+==========================================
+Final integrated CLI for the specialized Library RAG pipeline.
 """
 
 import argparse
 import sys
+import logging
 from src.pipeline import RAGPipeline
 
-
 def interactive_mode(pipeline: RAGPipeline):
-    """Run the RAG assistant in interactive mode."""
-    print("=" * 50)
-    print("RAG Assistant - Interactive Mode")
-    print("=" * 50)
-    print("Type 'quit' or 'exit' to stop\n")
+    """Run the Library Assistant in interactive research mode."""
+    print("\n" + "=" * 60)
+    print("LIBRARY RESEARCH AGENT")
+    print("=" * 60)
+    print("Commands: 'quit' to exit | 'rebuild' to re-index documents\n")
 
     while True:
         try:
-            query = input("You: ").strip()
+            query = input("Research Query > ").strip()
 
             if query.lower() in ["quit", "exit", "q"]:
-                print("Goodbye!")
+                print("Ending research session. Goodbye!")
                 break
+
+            if query.lower() == "rebuild":
+                print("Re-indexing library collection...")
+                pipeline.load_and_index(force_rebuild=True)
+                continue
 
             if not query:
                 continue
 
+            # Execute the query through the pipeline
             response = pipeline.query(query, return_sources=True)
 
             print(f"\nAssistant: {response['answer']}")
 
+            # Specialized metadata display for research purposes
             if "sources" in response and response["sources"]:
-                print("\nSources:")
+                print("\n--- Document Evidence ---")
                 for i, source in enumerate(response["sources"], 1):
-                    print(f"  {i}. {source.get('metadata', {}).get('source', 'Unknown')}")
-                    print(f"     {source['content'][:100]}...")
-
-            print()
+                    meta = source.get('metadata', {})
+                    # Pulls from your loader.py metadata logic
+                    source_name = meta.get('source', 'Unknown File')
+                    page_info = f" (Page {meta.get('page')})" if 'page' in meta else ""
+                    file_ext = meta.get('file_type', 'txt').upper()
+                    
+                    print(f"[{i}] {source_name}{page_info} [{file_ext}]")
+                    # Show a small snippet of the evidence
+                    snippet = source['content'].replace('\n', ' ')[:120]
+                    print(f"    Context: \"{snippet}...\"")
+            print("-" * 60)
 
         except KeyboardInterrupt:
-            print("\nGoodbye!")
+            print("\nSession interrupted. Goodbye!")
             break
         except Exception as e:
-            print(f"Error: {e}\n")
-
-
-def demo_mode(pipeline: RAGPipeline):
-    """Run with predefined demo questions."""
-    demo_questions = [
-        "What is the main topic of the documents?",
-        "Summarize the key points.",
-        "What are the main conclusions?"
-    ]
-
-    print("=" * 50)
-    print("RAG Assistant - Demo Mode")
-    print("=" * 50)
-
-    for question in demo_questions:
-        print(f"\nQ: {question}")
-        response = pipeline.query(question)
-        print(f"A: {response['answer']}")
-
+            print(f"\n[Error]: {e}\n")
 
 def main():
-    parser = argparse.ArgumentParser(description="RAG Assistant CLI")
-    parser.add_argument(
-        "--mode",
-        choices=["interactive", "demo"],
-        default="interactive",
-        help="Mode to run the assistant"
-    )
-    parser.add_argument(
-        "--data-dir",
-        default="data/",
-        help="Directory containing documents"
-    )
-    parser.add_argument(
-        "--embedder",
-        default="huggingface",
-        choices=["huggingface", "openai", "ollama"],
-        help="Embedder provider"
-    )
-    parser.add_argument(
-        "--llm",
-        default="ollama",
-        choices=["ollama", "huggingface", "openai"],
-        help="LLM provider"
-    )
-    parser.add_argument(
-        "--llm-model",
-        default="phi3",
-        help="LLM model name"
-    )
-    parser.add_argument(
-        "--k",
-        type=int,
-        default=4,
-        help="Number of documents to retrieve"
-    )
-    parser.add_argument(
-        "--chunk-size",
-        type=int,
-        default=500,
-        help="Chunk size for text splitting"
-    )
+    parser = argparse.ArgumentParser(description="Library RAG Assistant CLI")
+    
+    # Modes
+    parser.add_argument("--mode", choices=["interactive", "demo"], default="interactive")
+    
+    # Data & Indexing - Matches your Library loader defaults
+    parser.add_argument("--data-dir", default="data/library/", help="Path to research docs")
+    parser.add_argument("--persist-dir", default="library_vectorstore", help="Vector DB storage")
+    
+    # Model Configurations
+    parser.add_argument("--embedder", default="huggingface", choices=["huggingface", "ollama"])
+    parser.add_argument("--llm", default="ollama", choices=["ollama"])
+    parser.add_argument("--llm-model", default="phi3", help="LLM model (e.g., phi3, llama3)")
+    
+    # RAG Hyperparameters specialized for research
+    parser.add_argument("--k", type=int, default=3, help="Number of source chunks to retrieve")
+    parser.add_argument("--chunk-size", type=int, default=400, help="Size of document snippets")
 
     args = parser.parse_args()
 
-    print("Initializing RAG Pipeline...")
-    print(f"  Data directory: {args.data_dir}")
-    print(f"  Embedder: {args.embedder}")
-    print(f"  LLM: {args.llm} ({args.llm_model})")
-    print(f"  Retrieval K: {args.k}")
-    print(f"  Chunk size: {args.chunk_size}")
+    # Suppress verbose logging for a cleaner CLI experience
+    logging.getLogger("langchain").setLevel(logging.ERROR)
 
-    pipeline = RAGPipeline(
-        data_dir=args.data_dir,
-        embedder_provider=args.embedder,
-        llm_provider=args.llm,
-        llm_model=args.llm_model,
-        retrieval_k=args.k,
-        chunk_size=args.chunk_size
-    )
+    print("System: Initializing Library Pipeline...")
+    
+    try:
+        pipeline = RAGPipeline(
+            data_dir=args.data_dir,
+            embedder_provider=args.embedder,
+            llm_provider=args.llm,
+            llm_model=args.llm_model,
+            retrieval_k=args.k,
+            chunk_size=args.chunk_size,
+            persist_dir=args.persist_dir
+        )
 
-    pipeline.load_and_index()
+        # Initialize the index (loads existing or creates new)
+        pipeline.load_and_index()
 
-    if args.mode == "interactive":
-        interactive_mode(pipeline)
-    else:
-        demo_mode(pipeline)
+        if args.mode == "interactive":
+            interactive_mode(pipeline)
+        else:
+            # Simple demo query
+            print("\nRunning Demo Query...")
+            res = pipeline.query("What are the key findings in these documents?")
+            print(f"Answer: {res['answer']}")
 
+    except Exception as e:
+        print(f"Critical Initialization Failure: {e}")
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()

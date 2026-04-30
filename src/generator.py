@@ -149,8 +149,7 @@ Strict configuration for library agent.
 
 from typing import List, Optional, Dict
 from langchain_community.llms import Ollama
-from langchain.chains import RetrievalQA
-from langchain.prompts import PromptTemplate
+from langchain_core.prompts import PromptTemplate
 
 
 def get_llm(
@@ -180,7 +179,7 @@ def create_rag_prompt(
         system_message = """You are a library reference assistant.
 Use only the provided context to answer questions.
 Do not invent answers or provide information not in the context.
-If the context does not contain the answer, say "The library does not contain that information." """
+If the context does not contain the answer, say exactly: "The library does not contain that information." """
 
     if template is None:
         template = """Context:
@@ -205,13 +204,12 @@ def create_qa_chain(llm, retriever, prompt: Optional[PromptTemplate] = None):
     if prompt is None:
         prompt = create_rag_prompt()
 
-    qa_chain = RetrievalQA.from_chain_type(
-        llm=llm,
-        chain_type="stuff",
-        retriever=retriever,
-        prompt=prompt,
-        return_source_documents=True
-    )
+    def qa_chain(query: str):
+        docs = retriever.invoke(query)
+        context = "\n".join([doc.page_content for doc in docs])
+        formatted_prompt = prompt.format(context=context, question=query)
+        result = llm.invoke(formatted_prompt)
+        return {"result": result, "source_documents": docs}
 
     return qa_chain
 
@@ -224,21 +222,27 @@ def generate_response(
     """
     Generate a response using the library RAG pipeline.
     """
-    result = qa_chain.invoke({"query": query})
+    result = qa_chain(query)
+    sources = result.get("source_documents", [])
+
+    # If no relevant documents were retrieved, return a safe no-data answer.
+    if not sources:
+        answer = "The library does not contain that information."
+    else:
+        answer = result["result"]
 
     response = {
-        "answer": result["result"]
+        "answer": answer
     }
 
-    if return_sources and "source_documents" in result:
-        sources = [
+    if return_sources and sources:
+        response["sources"] = [
             {
                 "content": doc.page_content[:200] + "...",
                 "metadata": doc.metadata
             }
-            for doc in result["source_documents"]
+            for doc in sources
         ]
-        response["sources"] = sources
 
     return response
 

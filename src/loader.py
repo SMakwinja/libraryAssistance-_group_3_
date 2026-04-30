@@ -96,10 +96,10 @@ Library Document Loader and Chunker
 from pathlib import Path
 from typing import List, Optional
 from langchain_community.document_loaders import TextLoader, PyPDFLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-def load_documents(data_dir: str = "data/library/") -> List:
+def load_documents(data_dir: str = "data/") -> List:
     """
     Load library documents from the specified directory.
     Supports .txt, .md, .pdf files with metadata preservation.

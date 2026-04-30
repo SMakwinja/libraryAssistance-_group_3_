@@ -44,7 +44,11 @@ Pull a model:
 ollama pull phi3
 # or
 ollama pull llama3
+# or for local embeddings
+ollama pull nomic-embed-text
 ```
+
+> If you use `--embedder huggingface`, the repo will download the embedding model from Hugging Face. Use `--embedder ollama --embedder-model nomic-embed-text` to keep all inference local.
 
 ### 3. Add Your Documents
 

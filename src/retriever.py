@@ -128,7 +128,7 @@ Simplified retrieval for library agent.
 
 from typing import List, Optional, Dict
 from langchain_community.vectorstores import Chroma
-from langchain.schema import Document
+from langchain_core.documents import Document
 
 
 def create_vectorstore(
@@ -146,6 +146,25 @@ def create_vectorstore(
             documents=documents,
             embedding=embedder,
             persist_directory=persist_dir
+        )
+    else:
+        raise ValueError("Library agent only supports ChromaDB")
+
+    return vectorstore
+
+
+def load_vectorstore(
+    embedder,
+    db_type: str = "chroma",
+    persist_dir: str = None
+):
+    """
+    Load an existing vector store from persist directory.
+    """
+    if db_type == "chroma":
+        vectorstore = Chroma(
+            persist_directory=persist_dir,
+            embedding_function=embedder
         )
     else:
         raise ValueError("Library agent only supports ChromaDB")
