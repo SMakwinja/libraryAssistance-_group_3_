@@ -123,89 +123,47 @@
 """
 Library Retriever Module
 =========================
-Simplified retrieval for library agent.
+Strict retrieval with score thresholding to prevent irrelevant context.
 """
 
 from typing import List, Optional, Dict
 from langchain_community.vectorstores import Chroma
 from langchain_core.documents import Document
 
-
-def create_vectorstore(
-    documents: List[Document],
-    embedder,
-    db_type: str = "chroma",
-    persist_dir: Optional[str] = None
-):
-    """
-    Create a vector store from library documents.
-    Uses ChromaDB for simplicity.
-    """
+def create_vectorstore(documents: List[Document], embedder, db_type: str = "chroma", persist_dir: Optional[str] = None):
     if db_type == "chroma":
-        vectorstore = Chroma.from_documents(
-            documents=documents,
-            embedding=embedder,
-            persist_directory=persist_dir
-        )
-    else:
-        raise ValueError("Library agent only supports ChromaDB")
+        return Chroma.from_documents(documents=documents, embedding=embedder, persist_directory=persist_dir)
+    raise ValueError("Library agent only supports ChromaDB")
 
-    return vectorstore
-
-
-def load_vectorstore(
-    embedder,
-    db_type: str = "chroma",
-    persist_dir: str = None
-):
-    """
-    Load an existing vector store from persist directory.
-    """
+def load_vectorstore(embedder, db_type: str = "chroma", persist_dir: str = None):
     if db_type == "chroma":
-        vectorstore = Chroma(
-            persist_directory=persist_dir,
-            embedding_function=embedder
-        )
-    else:
-        raise ValueError("Library agent only supports ChromaDB")
-
-    return vectorstore
-
+        return Chroma(persist_directory=persist_dir, embedding_function=embedder)
+    raise ValueError("Library agent only supports ChromaDB")
 
 def get_retriever(
     vectorstore,
-    search_type: str = "similarity",
+    search_type: str = "similarity_score_threshold",
     k: int = 3,
+    score_threshold: float = 0.5,
     filter_criteria: Optional[Dict] = None
 ):
     """
-    Create a simple retriever for library queries.
-    Uses similarity search with fixed k=3.
+    Create a strict retriever for library queries.
+    Passes the score_threshold inside search_kwargs.
     """
-    search_kwargs = {"k": k}
+    # All specific search parameters must go into this dictionary
+    search_kwargs = {
+        "k": k,
+        "score_threshold": score_threshold
+    }
 
     if filter_criteria is not None:
         search_kwargs["filter"] = filter_criteria
 
+    # Trigger the retriever with the strict threshold search type[cite: 5]
     retriever = vectorstore.as_retriever(
         search_type=search_type,
         search_kwargs=search_kwargs
     )
 
     return retriever
-
-
-if __name__ == "__main__":
-    # Basic test
-    from embedder import get_embedder
-    from loader import load_documents, chunk_documents
-
-    docs = load_documents()
-    chunks = chunk_documents(docs)
-    embedder = get_embedder()
-
-    vectorstore = create_vectorstore(chunks, embedder)
-    retriever = get_retriever(vectorstore)
-
-    results = retriever.invoke("What is RAG?")
-    print(f"Retrieved {len(results)} documents")
